@@ -1,0 +1,8 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/explanation"
+    android:packageNames="com.mitv.tvhome"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeViewFocused|typeViewSelected|typeWindowContentChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
+    android:notificationTimeout="40"
+    android:canRetrieveWindowContent="true"/>

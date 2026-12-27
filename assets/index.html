@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>电视家长锁</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f4faff;background:radial-gradient(ellipse at top left,#173e51,transparent 75%),#0c192b;min-height:100vh;font:16px/1.55 system-ui,sans-serif}
+main{max-width:448px;margin:auto;padding:clamp(26px,7vh,76px) 24px 32px}
+header{display:flex;gap:10px;align-items:center;font-weight:600;color:#79eed6;letter-spacing:2px}
+svg{width:26px;height:30px}h1{margin:32px 0 4px;font-size:30px;line-height:1.35}
+p{color:#bfd0df;margin:0 0 24px}label{display:block;margin:15px 0 6px;font-size:15px}
+input,button{display:block;width:100%;font:inherit;border-radius:13px;height:56px;border:1px solid #476376;color:white;background:#132c40}
+input{font-size:24px;letter-spacing:.46em;text-align:center;padding:0 0 0 .46em}
+input:focus{outline:2px solid #69edd1}button{margin-top:24px;background:#68efd3;color:#092839;font-weight:bold;font-size:18px;border:none;cursor:pointer}
+button:disabled{opacity:.52}small{display:block;margin-top:14px;color:#9fb7ca;font-size:13px}
+#status{color:#ffcc91;margin-top:14px}#status.ok{color:#79eed6;font-size:19px}
+#remember{margin-top:22px}#remember label{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
+#bind{width:22px;height:22px;accent-color:#68efd3;margin:0}
+#remember small{margin:4px 0 0 32px}#trusted{color:#79eed6;border:1px solid #39796f;border-radius:12px;padding:14px;background:#12383d}
+#manual{background:none;color:#bfd0df;margin:8px 0;height:44px;font-size:15px;font-weight:400}
+.timer main{padding-top:24px}.timer h1{font-size:26px;margin-top:20px}.timer p{margin:6px 0 16px;font-size:15px}
+#duration{margin-bottom:18px}#sizes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#sizes button,#settings,#stop{background:#172f45;color:#d9e8f5;font-size:15px;margin:0;height:46px;border:1px solid #405c71}
+#sizes button[aria-pressed=true]{color:#70f4d7;border-color:#70f4d7;background:#12383d}
+#custom{display:flex;justify-content:space-between;align-items:center;margin:12px 0 0;color:#d7e3ef}
+#minutes{letter-spacing:normal;padding:0;width:104px;height:44px;font-size:20px}
+#settings,#stop{margin-top:12px}#stop{color:#ffcca1}#stop.confirm{background:#512f30;border-color:#eb9f80}
+.timer button[type=submit]{margin-top:16px}.timer small{margin-top:8px}.timer #trusted{padding:10px 14px;font-size:14px}
+#dashboard{color:#79eed6;display:block;margin:24px 0;padding:14px;text-align:center;text-decoration:none;border:1px solid #488f89;border-radius:12px}
+[hidden]{display:none!important}
+</style>
+<main data-minutes="@@MINUTES@@" data-left="@@LEFT@@" data-enabled="@@ENABLED@@" data-group="@@GROUP@@" data-bind="@@CAN_BIND@@" data-mode="@@MODE@@" data-n="@@MODULUS@@" data-e="@@EXP@@">
+<header><svg viewBox="0 0 26 30" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M13 2L24 6V14Q24 22 13 28Q2 22 2 14V6Z"/><path d="M8 14l4 4 7-8"/></svg>电视家长锁</header>
+<h1>@@FEATURE@@</h1>
+<p id="intro">正在连接电视…</p>
+<form hidden autocomplete="off">
+<div id="duration" hidden>
+<div id="sizes" role="group" aria-label="选择时长">
+<button type="button" value="15">15 分钟</button><button type="button" value="30">30 分钟</button>
+<button type="button" value="45">45 分钟</button><button type="button" value="60">60 分钟</button>
+</div>
+<label id="custom" for="minutes">自定义分钟数（1–360）<input id="minutes" type="text" inputmode="numeric" maxlength="3" autocomplete="off"></label>
+</div>
+<div id="original"><label for="old">家长密码（6 位数字）</label><input id="old" type="password" maxlength="6" inputmode="numeric" autocomplete="off"></div>
+<div id="change"><label for="next">新密码（6 位数字）</label><input id="next" type="password" maxlength="6" inputmode="numeric" autocomplete="new-password">
+<label for="repeat">再次输入新密码</label><input id="repeat" type="password" maxlength="6" inputmode="numeric" autocomplete="new-password"></div>
+<div id="remember" hidden><label><input type="checkbox" id="bind">绑定这部家长手机</label>
+<small>以后用同一浏览器扫码，点一下就能授权。请勿绑定孩子能解锁的手机。</small></div>
+<div id="trusted" hidden>✓  使用本机绑定凭据</div>
+<button type="submit">授权本次访问</button>
+<button type="button" id="settings" hidden>进入保护设置</button>
+<button type="button" id="stop" hidden>结束限时，恢复正常观看</button>
+<button id="manual" type="button" hidden>改用家长密码</button>
+</form>
+<div role="status" aria-live="polite" id="status"></div>
+<a href="/control" id="dashboard" hidden>打开观看时间控制页</a>
+<small>只在可信的家庭网络中使用。请核对电视上的功能名称，离开电视授权页后二维码失效。</small>
+</main>
+<script defer src="/forge.min.js"></script><script defer src="/phone.js"></script>
+</html>

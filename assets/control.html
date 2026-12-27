@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>电视家长锁 · 观看时间</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top left,#164053,transparent 78%),#0a172a;color:#f3f7ff;min-height:100vh;font:16px/1.5 system-ui,sans-serif}
+main{max-width:464px;margin:auto;padding:clamp(20px,5vh,54px) 22px 30px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{color:#79eed6;font-weight:650;letter-spacing:1px}
+.brand{display:flex;align-items:center;gap:9px}
+svg{width:24px;height:28px}
+button,input{font:inherit;border-radius:12px;border:1px solid #426079;background:#193348;color:inherit;min-height:46px;font-weight:550}
+button{cursor:pointer;padding:0 10px;touch-action:manipulation}
+button:disabled{opacity:.55;cursor:default}button:active{transform:scale(.985)}
+#refresh{color:#c0daeb;font-size:14px;border:none;background:none;min-height:40px;padding:0}
+#hero{margin:21px 0 25px;text-align:center;padding:21px 6px 23px;border:1px solid #316075;border-radius:22px;background:linear-gradient(135deg,#193d50,#10273d)}
+#state{color:#84eddc;font-size:15px;letter-spacing:1px;margin:0;font-weight:600}
+#clock{font-size:clamp(39px,12vw,54px);font-weight:650;letter-spacing:1px;font-variant-numeric:tabular-nums;line-height:1.36;margin:6px 0}
+#hint,small,#note{font-size:14px;color:#bdd2e0}
+#buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:13px 0}
+#buttons button{padding:0;font-size:15px}
+#buttons button[aria-pressed=true]{border-color:#65edd2;color:#79eed6;background:#14413f}
+#amount{width:94px;text-align:center;font-size:19px}
+small{display:block;font-weight:400}label{font-size:15px}
+#apply,#lock,#again{width:100%;min-height:51px;font-size:17px;font-weight:650;margin-top:16px}
+#apply,#again{background:#69edd1;color:#092839;border:0}
+#lock,#yes{background:#422e37;border:1px solid #b36a60;color:#ffc3ac}
+#lock{margin-top:12px}
+#stop{display:block;width:100%;color:#bfcede;border:0;background:none;font-size:15px;margin-top:7px}
+#ask{padding:16px;background:#253347;border-radius:16px}
+#ask p{margin:0 0 15px}#ask button{flex:1}
+#note{margin:10px 0 0;color:#87e7d5;text-align:center}
+#note.error{color:#ffbf96}
+footer{border-top:1px solid #31455e;padding-top:14px;margin-top:20px}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><span class="brand"><svg viewBox="0 0 26 30" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M13 2L24 6V14Q24 22 13 28Q2 22 2 14V6Z"/><path d="M8 14l4 4 7-8"/></svg>电视家长锁</span><button id="refresh">刷新状态</button></header>
+<section id="hero"><h1 id="state">正在连接电视</h1><div id="clock">—</div><div id="hint">正在验证本机绑定</div></section>
+<section id="controls" hidden>
+<div class="row"><strong id="title">增加观看时间</strong><small>分钟</small></div>
+<div id="buttons"></div>
+<div class="row"><label for="amount">自定义分钟数</label><input id="amount" inputmode="numeric" type="text" maxlength="3" autocomplete="off"></div>
+<button id="apply"></button>
+<button id="lock">立即锁屏</button>
+<button id="stop">结束限时，恢复正常观看</button>
+</section>
+<section id="ask" hidden><p id="question"></p><div class="row"><button id="no">取消</button><button id="yes">确认</button></div></section>
+<div id="note" role="status" aria-live="polite"></div>
+<footer><small>请收藏本页，用已绑定的浏览器打开。手机与电视需连接同一可信家庭网络。</small></footer>
+</main>
+<script defer src="/forge.min.js"></script><script defer src="/control.js"></script>
+</html>

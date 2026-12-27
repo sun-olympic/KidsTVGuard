@@ -1,0 +1,22 @@
+# Local credentials and signing material
+.signing/
+.initial-pin*
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+.env
+.env.*
+local.properties
+
+# Builds, device captures and test output
+build/
+*.apk
+*.idsig
+*.log
+captures/
+node_modules/
+__pycache__/
+.DS_Store
+.idea/
