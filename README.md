@@ -2,9 +2,9 @@
 
 在手机上决定孩子**这次能看多久**，也能给电视的导航管理、应用安装、系统设置和投屏加锁。家长在手机上输入密码，绑定后可一键授权。iPhone 和安卓手机都能用，无需安装手机应用或注册账号。
 
-**[下载 TVLock.apk · v1.5.1](https://github.com/sun-olympic/KidsTVGuard/releases/download/v1.5.1/TVLock.apk)** · [安装教程](#安装) · [首次设密与绑定](#首次设密与绑定) · [日常使用](#日常使用) · [常见问题](#常见问题)
+**[下载 TVLock.apk · v1.5.1](https://github.com/sun-olympic/KidsTVGuard/releases/download/v1.5.1/TVLock.apk)** · [电视型号与系统版本](#电视型号与系统版本) · [安装教程](#安装) · [首次设密与绑定](#首次设密与绑定) · [日常使用](#日常使用) · [常见问题](#常见问题)
 
-> **适用范围**　已在小米电视 4A（matrix，Android 6.0.1，原生桌面 3.50.1621）上使用。页面识别依赖小米桌面和系统版本，其他机型可能只能使用部分功能。手机和电视需在同一可信家庭局域网，当前不支持从外网控制。
+> **安装前请确认**　当前实测机型为小米电视 4A，运行 Android 6.0.1。手机和电视需在同一可信家庭局域网，当前不支持从外网控制。
 
 ## 使用截图
 
@@ -26,6 +26,21 @@
 | 偶尔限制观看时间 | 平时不限时。家长授权后才开始倒计时，支持 15、30、45、60 分钟或自定义 1–360 分钟，记住上次选择。 |
 | 不打断播放就能加时 | 用已绑定的浏览器打开收藏的控制页，查看剩余时间、加时或立即锁屏，无需重新扫码。 |
 | 让多位家长管理 | 最多绑定 8 个浏览器。每位家长首次绑定时输入密码，以后扫码核对功能并点击授权即可。 |
+
+## 电视型号与系统版本
+
+KidsTVGuard v1.5.1 的实机测试环境如下。即使同为小米电视 4A，也建议核对系统和桌面版本。
+
+| 项目 | 实测值 |
+| --- | --- |
+| 电视型号 | 小米电视 4A（型号标识 `MiTV4A`，设备代号 `matrix`） |
+| Android 系统版本 | Android 6.0.1（API 23） |
+| CPU 架构（ABI） | `armeabi-v7a`（32 位 ARM） |
+| 小米原生桌面 | 版本 `3.50.1621`，包名 `com.mitv.tvhome` |
+
+**能否安装**取决于系统版本和固件权限。[安装包声明](AndroidManifest.xml)的最低版本为 [Android 6.0（API 23）](https://developer.android.com/guide/topics/manifest/uses-sdk-element)。要启用完整保护，电视还需允许通过 ADB 授予 `DUMP` 诊断权限并启用无障碍服务。
+
+**能否识别页面**还取决于桌面和系统应用。导航管理依赖小米桌面的页面名称，短视频自动退出依赖频道标识 `bilibili_short_movie`。其他机型、第三方桌面及不同固件尚未验证。系统或桌面更新后，建议重新检查这些功能。
 
 ## 安装
 
@@ -83,6 +98,26 @@ TV="192.0.2.10:5555"
 ```
 
 第一条应返回 `device`，第二条在适配机型上返回 `MiTV4A`。如果显示 `unauthorized` 或 `offline`，先看[常见问题](#常见问题)。确认目标电视正确后再安装。
+
+<details>
+<summary>如何查看电视的系统版本和小米桌面版本</summary>
+
+在同一个终端运行以下只读命令，将结果与[实测环境](#电视型号与系统版本)对照。
+
+```bash
+# 设备代号、Android 版本、API 级别和 CPU 架构
+./platform-tools/adb -s "$TV" shell getprop ro.product.device
+./platform-tools/adb -s "$TV" shell getprop ro.build.version.release
+./platform-tools/adb -s "$TV" shell getprop ro.build.version.sdk
+./platform-tools/adb -s "$TV" shell getprop ro.product.cpu.abi
+
+# 小米桌面版本
+./platform-tools/adb -s "$TV" shell dumpsys package com.mitv.tvhome | grep -m 1 'versionName='
+```
+
+最后一条命令在实测桌面上会显示 `versionName=3.50.1621`。若无输出，请确认电视使用的是小米原生桌面。这个版本号只对应桌面应用，Android 系统版本请看 `ro.build.version.release` 的输出。
+
+</details>
 
 ### 4. 安装 APK 并启用保护
 
