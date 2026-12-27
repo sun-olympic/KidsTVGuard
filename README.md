@@ -106,4 +106,10 @@ adb -s "$TV" install -r TVLock.apk
 使用 Bash、JDK 20、Android SDK Platform 35、Build Tools 35.0.0、OpenSSL 和 zip。将 `JAVA_HOME_TV` 指向 JDK 目录，`ANDROID_HOME` 指向 SDK 目录，并确保 `java` 和 `javac` 在 PATH 中。运行 `./test.sh` 执行组件识别、频道识别和解锁状态测试。运行 `./build.sh` 生成 TVLock.apk。首次构建在 .signing 创建签名材料，后续更新必须保留同一签名，勿提交该目录。自行构建时生成的新签名无法覆盖安装发布页的 APK，反之亦然。tests/replay-build.py 仅用于构建一次性页面回放测试，不能作为正式版安装。
 
 
-运行 `./test.sh` 后，可使用安装了 Playwright 及 Chromium、WebKit 的 Node 环境执行 `node tests/phone-test.cjs`。该测试只在本机回环地址使用模拟密码，覆盖手机验证、首次设密、改密、无效请求、错误提示、绑定、浏览器隔离、一键授权、解除绑定、旧请求重放、时长验证、续时、加时、提前锁屏、恢复和结束限时。浏览器测试的密码校验器是测试替身，实际密码校验在电视上完成。第三方库为 Nayuki QR Code generator 1.8.0 和 node-forge 1.4.5，许可证在 assets 目录。
+运行 `./test.sh` 后，可使用安装了 Playwright 及 Chromium、WebKit 的 Node 环境执行 `node tests/phone-test.cjs`。该测试只在本机回环地址使用模拟密码，覆盖手机验证、首次设密、改密、无效请求、错误提示、绑定、浏览器隔离、一键授权、解除绑定、旧请求重放、时长验证、续时、加时、提前锁屏、恢复和结束限时。浏览器测试的密码校验器是测试替身，实际密码校验在电视上完成。
+
+## 许可证
+
+KidsTVGuard 的原创代码和文档采用 [MIT 许可证](LICENSE)。
+
+随项目分发的第三方库保留各自的版权声明和许可条款，详见 [Nayuki QR Code generator 1.8.0](assets/qr-license.txt) 和 [node-forge 1.4.5](assets/forge-license.txt)。
