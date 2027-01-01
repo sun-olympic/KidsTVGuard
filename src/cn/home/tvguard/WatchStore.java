@@ -36,10 +36,11 @@ final class WatchStore {
         data=context.getSharedPreferences("viewing",Context.MODE_PRIVATE);
         boot=bootId(context);
         time=new WatchTime(data.getInt("minutes",WatchTime.DEFAULT));
+        time.restorePolicy(data.getBoolean("requireParent",false));
         time.restore(data.getLong("end",0),data.getLong("wallEnd",0),data.getLong("left",0),
                 data.getString("boot",""),boot,SystemClock.elapsedRealtime(),System.currentTimeMillis());
         if(time.enabled() && !time.waiting())save();
-        Log.i("FamilyTV","timer restore: "+(time.waiting()?"waiting":!time.enabled()?"off":
+        Log.i("FamilyTV","timer restore: "+(time.awaitingParent()?"parent":time.waiting()?"waiting":!time.enabled()?"off":
                 time.end()==WatchTime.EXPIRED?"locked":"active")+", boot marker="+!boot.isEmpty());
     }
     void tick(long now){
@@ -56,10 +57,12 @@ final class WatchStore {
         persist(now,true);
     }
     private void persist(long now,boolean immediate){
-        if(time.waiting())return;
-        nextCheckpoint=now+10000;
-        SharedPreferences.Editor edit=data.edit().putInt("minutes",time.last()).putLong("end",time.end())
-                .putLong("wallEnd",time.wallEnd()).putLong("left",time.remaining(now)).putString("boot",boot);
+        SharedPreferences.Editor edit=data.edit().putBoolean("requireParent",time.requireParent());
+        if(!time.waiting()){
+            nextCheckpoint=now+10000;
+            edit.putInt("minutes",time.last()).putLong("end",time.end())
+                    .putLong("wallEnd",time.wallEnd()).putLong("left",time.remaining(now)).putString("boot",boot);
+        }
         if(!immediate)edit.apply();
         else if(!edit.commit())Log.w("FamilyTV","timer checkpoint write failed");
     }

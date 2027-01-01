@@ -50,7 +50,39 @@ public final class WatchTest {
         check(w.apply(rev+":add:5",sync).equals("ok") && w.wallEnd()==boot+sync+1200000);
         check(restore(15,w.end(),w.wallEnd(),1200000,"B","B",sync+500,boot+sync+500).remaining(sync+500)==1199500);
     }
+    static String rev(WatchTime w){return w.snapshot("ok",1000).split(":")[1];}
+    static void wakeCases(){
+        WatchTime w=new WatchTime(30);
+        check(!w.requireParent() && !w.lockForWake() && !w.locked(1000));
+        check(w.apply(rev(w)+":wake:2",1000).equals("invalid"));
+        check(w.apply(rev(w)+":wake:1",1000).equals("ok"));
+        check(w.requireParent() && !w.enabled());
+        String previous=rev(w);
+        check(w.lockForWake() && w.locked(1000) && w.awaitingParent());
+        check(!w.lockForWake() && w.snapshot("ok",1000).endsWith(":1:1"));
+        check(w.apply(previous+":start:30",1000).equals("stale"));
+        check(w.apply(rev(w)+":stop",1000).equals("ok") && !w.enabled() && w.requireParent());
+        check(w.lockForWake() && w.locked(2000));
+        check(w.apply(rev(w)+":start:15",2000).equals("ok") && w.remaining(2000)==900000);
+        previous=rev(w);
+        check(w.lockForWake() && w.remaining(3000)==0 && w.wallEnd()==0 && w.last()==15);
+        check(w.apply(previous+":stop",3000).equals("stale"));
+        check(w.apply(rev(w)+":wake:0",3000).equals("ok") && w.locked(3000));
+        w.approve("stop",3000);
+        check(!w.lockForWake() && !w.locked(3000));
+        for(long end:new long[]{0,WatchTime.EXPIRED,WatchTime.AWAITING_PARENT,900000}){
+            WatchTime restored=new WatchTime(15);
+            restored.restorePolicy(true);
+            restored.restore(end,9900000,800000,"A","B",1000,9100000);
+            check(restored.awaitingParent() && restored.locked(1000));
+            restored.approve("stop",1500);
+            check(!restored.locked(1500) && restored.lockForWake());
+        }
+        check(WAKE.gate() && WAKE.supportsBinding() && WAKE.permits("stop",true));
+        check(WAKE.permits("30",true) && !WAKE.permits("settings",true) && !WAKE.permits("",true));
+    }
     public static void main(String[] args){
+        wakeCases();
         rebootCases();
         long start=123450L, wall=1700000000000L;
         WatchTime w=new WatchTime(0);

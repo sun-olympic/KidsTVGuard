@@ -15,9 +15,9 @@ if [ ! -f .signing/tv.jks ]; then
 fi
 aapt2 compile --dir res -o "$tmp/res.zip"
 aapt2 link -A assets -o "$tmp/resources.apk" --manifest AndroidManifest.xml -I "$ANDROID" "$tmp/res.zip"
-javac -encoding UTF-8 --release 8 -classpath "$ANDROID:vendor/qrcodegen-1.8.0.jar" -d "$tmp/classes" src/cn/home/tvguard/*.java
+javac -encoding UTF-8 --release 8 -classpath "$ANDROID:vendor/*" -d "$tmp/classes" src/cn/home/tvguard/*.java
 jar cf "$tmp/code.jar" -C "$tmp/classes" .
-d8 --min-api 23 --lib "$ANDROID" --output "$tmp" "$tmp/code.jar" vendor/qrcodegen-1.8.0.jar
+d8 --min-api 23 --lib "$ANDROID" --output "$tmp" "$tmp/code.jar" vendor/qrcodegen-1.8.0.jar vendor/jmdns-3.5.9.jar vendor/slf4j-{api,nop}-1.7.36.jar
 (cd "$tmp"; zip -q resources.apk classes.dex)
 zipalign -f 4 "$tmp/resources.apk" "$tmp/aligned.apk"
 apksigner sign --ks .signing/tv.jks --ks-pass file:.signing/local --out TVLock.apk "$tmp/aligned.apk"

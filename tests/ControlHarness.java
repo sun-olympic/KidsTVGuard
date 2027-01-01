@@ -15,13 +15,24 @@ public class ControlHarness extends PhoneHarness implements RemoteControl.Host {
         ControlHarness h=new ControlHarness();
         RemoteControl controller=new RemoteControl(h);
         Inet4Address ip=(Inet4Address)InetAddress.getByName("127.0.0.1");
+        // Resolve a stable origin without using the physical network during tests.
+        LanServer.publisher=address->new LanServer.Name(){
+            public String host(boolean wait){return "localhost";}
+            public void close(){}
+        };
         LanServer.provide(ip,8,controller);
         try{
-            for(PhoneServer.Mode m:new PhoneServer.Mode[]{PhoneServer.Mode.VERIFY,PhoneServer.Mode.REVOKE}){
+            for(PhoneServer.Mode m:new PhoneServer.Mode[]{PhoneServer.Mode.MANAGE,PhoneServer.Mode.REVOKE}){
                 h.done=new CountDownLatch(1);
                 try(PhoneServer prompt=new PhoneServer(ip,8,"测试",m,h)){
-                    System.out.println(prompt.open());
+                    String url=prompt.open();
+                    System.out.println(m.timer()?prompt.manualAddress():url);
                     if(!h.done.await(60,TimeUnit.SECONDS))throw new AssertionError();
+                }
+                if(m.timer()){
+                    LanServer.remove(controller);
+                    controller=new RemoteControl(h);
+                    LanServer.provide(ip,8,controller);
                 }
             }
             System.out.println("revoked");

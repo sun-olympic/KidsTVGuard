@@ -8,6 +8,17 @@ import static java.nio.charset.StandardCharsets.*;
 
 /** One listener for the browser origin. A prompt and the bound controller have separate lifetimes. */
 final class LanServer {
+    interface Name {
+        String host(boolean wait);
+        void close();
+    }
+    interface Publisher { Name open(Inet4Address address); }
+    static volatile Publisher publisher;
+    private final Name name;
+    String alias(boolean wait){
+        String value=name==null?null:name.host(wait);
+        return value==null?null:value+":"+PhoneServer.PORT;
+    }
     private static LanServer shared;
     private final Inet4Address address;
     private final int prefix;
@@ -35,6 +46,8 @@ final class LanServer {
         listener=socket;
         fixed=listener.getLocalPort()==PhoneServer.PORT;
         host=ip.getHostAddress()+":"+listener.getLocalPort();
+        Publisher factory=publisher;
+        name=fixed && factory!=null?factory.open(ip):null;
         new Thread(this::serve,"TVLock-LAN").start();
     }
 
@@ -70,6 +83,7 @@ final class LanServer {
             if(closed)return;
             closed=true;
             if(shared==this)shared=null;
+            if(name!=null)name.close();
             try{listener.close();}catch(IOException ignored){}
             for(Socket s:sockets)try{s.close();}catch(IOException ignored){}
             clients.shutdownNow();
@@ -134,9 +148,20 @@ final class LanServer {
                 if(total>12288 || sep<1)return;
                 if(headers.put(h.substring(0,sep).toLowerCase(Locale.ROOT),h.substring(sep+1).trim())!=null)return;
             }
-            if(closed || !host.equals(headers.get("host")) || headers.containsKey("transfer-encoding"))return;
+            String authority=headers.get("host");
+            if(closed || authority==null || headers.containsKey("transfer-encoding"))return;
+            if(!host.equals(authority) && !authority.equals(alias(false)))return;
             PhoneServer p=prompt;
             RemoteControl c=control;
+            if(p!=null && p.active() && request.matches("GET /[0-9]{8} HTTP/1\\.1")){
+                String target=p.manualLink(request.substring(5,13),authority);
+                if(target!=null){
+                    String redirect="HTTP/1.1 302 Found\r\nLocation: "+target+"\r\nCache-Control: no-store\r\n"+
+                        "Referrer-Policy: no-referrer\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                    s.getOutputStream().write(redirect.getBytes(US_ASCII));
+                    return;
+                }
+            }
             if(p!=null && p.active() && request.equals("GET "+p.path+" HTTP/1.1")){
                 reply(s,200,"text/html; charset=utf-8",p.page);return;
             }
@@ -149,7 +174,10 @@ final class LanServer {
             }
             if(c!=null){
                 if(request.equals("GET / HTTP/1.1") || request.equals("GET /control HTTP/1.1")){
-                    reply(s,200,"text/html; charset=utf-8",c.host.asset("control.html"));return;
+                    String fixedHost=alias(false);
+                    String stable=fixedHost==null || fixedHost.equals(authority)?"":"http://"+fixedHost+"/control";
+                    String html=new String(c.host.asset("control.html"),UTF_8).replace("@@STABLE@@",stable);
+                    reply(s,200,"text/html; charset=utf-8",html.getBytes(UTF_8));return;
                 }
                 if(request.equals("GET /control.js HTTP/1.1")){
                     reply(s,200,"application/javascript",c.host.asset("control.js"));return;
@@ -158,7 +186,7 @@ final class LanServer {
                     reply(s,200,"text/plain",c.challenge().getBytes(US_ASCII));return;
                 }
             }
-            if(("http://"+host).equals(headers.get("origin")) &&
+            if(("http://"+authority).equals(headers.get("origin")) &&
                     "application/octet-stream".equals(headers.get("content-type"))){
                 String size=headers.get("content-length");
                 if(request.equals("POST /authorize HTTP/1.1") && p!=null && p.active() && "256".equals(size)){

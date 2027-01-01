@@ -43,12 +43,36 @@ public final class Guard extends AccessibilityService {
     private PowerManager power;
     private AudioManager audio;
     private boolean timeGate, holdingAudio, pausedForLock;
-    private boolean powerEventsRegistered,waitingGate;
+    private boolean powerEventsRegistered;
+    private String gateTitle;
+    private boolean gatePolicy;
     private final BroadcastReceiver powerEvents=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent event){
-            if(watch!=null && watch.time.enabled())watch.save();
+            if(!running || watch==null)return;
+            if(Intent.ACTION_SCREEN_ON.equals(event.getAction())){
+                requireNewGrant();
+                if(power.isInteractive() && watch.time.locked(SystemClock.elapsedRealtime()))showTimeGate();
+            }else{
+                sleepScreen();
+                if(watch.time.enabled())watch.save();
+            }
         }
     };
+    private void requireNewGrant(){
+        if(watch.time.lockForWake()){
+            watch.save();
+            Log.i(TAG,"waiting for parent");
+        }
+    }
+    private void sleepScreen(){
+        if(watch.time.requireParent()){
+            requireNewGrant();
+            session.reset();
+            MainActivity.closeForTimeout();
+            if(pad!=null)dismissPad();
+        }
+        if(timeGate){dismissPad();timeGate=false;releasePlayback();}
+    }
     private long reminderEnd;
     private int reminder;
     private final AudioManager.OnAudioFocusChangeListener focusChange=change->{};
@@ -72,9 +96,15 @@ public final class Guard extends AccessibilityService {
         WatchTime time=watch.time;
         long now=SystemClock.elapsedRealtime();
         watch.tick(now);
+        boolean previousPolicy=time.requireParent();
         String result=time.apply(command,now);
         if(result.equals("ok") && !command.equals("status")){
             watch.save();
+            if(previousPolicy!=time.requireParent()){
+                MainActivity.closeTimerPrompt();
+                if(time.locked(now))showTimeGate();
+                return time.snapshot(result,now);
+            }
             MainActivity.closeTimerPrompt();
             if(time.locked(now))showTimeGate();
             else{
@@ -129,17 +159,19 @@ public final class Guard extends AccessibilityService {
         holdingAudio=false;
     }
     private void showTimeGate(){
-        boolean waiting=watch.time.waiting();
-        if(timeGate && pad!=null && waitingGate==waiting)return;
-        waitingGate=waiting;
+        String title=watch.time.lockTitle();
+        if(timeGate && pad!=null && title.equals(gateTitle) && gatePolicy==watch.time.requireParent())return;
+        gateTitle=title;
+        gatePolicy=watch.time.requireParent();
         session.reset();
         dismissPad();
         MainActivity.closeForTimeout();
         timeGate=true;
         pauseForLock();
-        attach(new Pad(this,waiting?"正在核对电视时间":"本次观看时间已到",PhoneServer.Mode.TIMEUP,new Pad.Host(){
+        PhoneServer.Mode mode=watch.time.awaitingParent()?PhoneServer.Mode.WAKE:PhoneServer.Mode.TIMEUP;
+        attach(new Pad(this,title,mode,new Pad.Host(){
             public void done(String selection){
-                if(!timeGate || !running)return;
+                if(!timeGate || !running || !power.isInteractive())return;
                 approveViewing(Guard.this,selection);
                 releaseTimeGate();
             }
@@ -154,7 +186,7 @@ public final class Guard extends AccessibilityService {
             watch.tick(now);
             if(timeGate && !time.locked(now))releaseTimeGate();
             if(!power.isInteractive()){
-                if(timeGate){dismissPad();timeGate=false;releasePlayback();}
+                sleepScreen();
             }else if(time.locked(now)){
                 showTimeGate();
             }else if(time.enabled()){
@@ -184,6 +216,7 @@ public final class Guard extends AccessibilityService {
     }
 
     @Override protected void onServiceConnected(){
+        LocalName.install(getApplicationContext());
         wm=(WindowManager)getSystemService(WINDOW_SERVICE);
         pin=new Pin(this);
         rules=getSharedPreferences("rules", MODE_PRIVATE);
@@ -191,6 +224,7 @@ public final class Guard extends AccessibilityService {
         if(!powerEventsRegistered){
             IntentFilter filter=new IntentFilter(Intent.ACTION_SHUTDOWN);
             filter.addAction(Intent.ACTION_SCREEN_OFF);
+            filter.addAction(Intent.ACTION_SCREEN_ON);
             registerReceiver(powerEvents,filter);
             powerEventsRegistered=true;
         }
@@ -198,6 +232,7 @@ public final class Guard extends AccessibilityService {
         audio=(AudioManager)getSystemService(AUDIO_SERVICE);
         if(remote==null)remote=new LocalControl(this,ui,pin);
         running=true;
+        requireNewGrant();
         ui.removeCallbacks(clock);
         ui.post(clock);
         if(worker==null){

@@ -15,8 +15,9 @@ import static java.nio.charset.StandardCharsets.*;
 
 /** A single, expiring TV prompt. Only an active prompt can accept a PIN. */
 final class PhoneServer implements Closeable {
-    enum Mode { VERIFY, CREATE, CHANGE, REVOKE, MANAGE, TIMEUP;
-        boolean timer(){return this==MANAGE || this==TIMEUP;}
+    enum Mode { VERIFY, CREATE, CHANGE, REVOKE, MANAGE, TIMEUP, WAKE;
+        boolean gate(){return this==TIMEUP || this==WAKE;}
+        boolean timer(){return this==MANAGE || gate();}
         boolean supportsBinding(){return this==VERIFY || timer();}
         boolean permits(String choice,boolean enabled){
             if(!timer())return choice.isEmpty();
@@ -32,6 +33,7 @@ final class PhoneServer implements Closeable {
     // A browser origin includes the port. Share the same origin with the bound controller.
     static final int PORT=38741;
     interface Handler {
+        default boolean requireParent(){return false;}
         String group();
         byte[] asset(String file) throws IOException;
         String check(PhoneServer source, String oldPin, String newPin, String binding, String proof) throws Exception;
@@ -54,6 +56,14 @@ final class PhoneServer implements Closeable {
     private final Inet4Address address;
     private final int prefix;
     private final String ticket;
+    private String shortcut,target,authority;
+    private int wrongLinks;
+    synchronized String manualLink(String code,String host){
+        if(shortcut==null || !active() || !authority.equals(host) || wrongLinks>=5)return null;
+        if(!shortcut.equals(code)){wrongLinks++;return null;}
+        return target;
+    }
+    String manualAddress(){return shortcut==null?null:"http://"+authority+"/"+shortcut;}
     boolean matches(Set<String> keys, String proof)throws GeneralSecurityException{
         return mode.supportsBinding() && active() && Bindings.matches(keys,mode.name(),ticket,selection,proof);
     }
@@ -86,13 +96,15 @@ final class PhoneServer implements Closeable {
         for(int i=0;i<bits;i++)if(((x[i/8]^y[i/8]) & (128>>(i%8)))!=0)return false;
         return true;
     }
-    String open() throws Exception {
+    String open() throws Exception {return open(false);}
+    String open(boolean useIP) throws Exception {
         key=keys();
         RSAPublicKey pub=(RSAPublicKey)key.getPublic();
         modulus=pub.getModulus().toString(16);
         String digest=hex(MessageDigest.getInstance("SHA-256").digest(modulus.getBytes(US_ASCII))).substring(0,24);
         String template=new String(handler.asset("index.html"),UTF_8);
         page=template.replace("@@MINUTES@@",Integer.toString(last)).replace("@@LEFT@@",Integer.toString(left))
+                .replace("@@WAKE@@",handler.requireParent()?"yes":"no")
                 .replace("@@ENABLED@@",enabled?"yes":"no").replace("@@GROUP@@",handler.group()).replace("@@FEATURE@@",label).replace("@@MODE@@",mode.name())
                 .replace("@@MODULUS@@",modulus).replace("@@EXP@@",pub.getPublicExponent().toString(16))
                 .getBytes(UTF_8);
@@ -102,8 +114,17 @@ final class PhoneServer implements Closeable {
             page=new String(page,UTF_8).replace("@@CAN_BIND@@",lan.fixed?"yes":"no").getBytes(UTF_8);
             deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(SECONDS);
         }
-        // URL fragments do not go in the HTTP request. Only the RSA payload carries the ticket.
-        return "http://"+lan.host+path+"#"+ticket+"."+digest;
+        String stable=useIP?null:lan.alias(true);
+        synchronized(this){
+            if(!active())throw new IOException("network changed");
+            deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(SECONDS);
+            authority=stable==null?lan.host:stable;
+            target=path+"#"+ticket+"."+digest;
+            // Short-lived alternative to scanning a management QR. This only opens
+            // the form. The existing PIN or browser proof is still mandatory.
+            if(mode.timer())shortcut=String.format(Locale.ROOT,"%08d",RANDOM.nextInt(100000000));
+            return "http://"+authority+target;
+        }
     }
     int remaining(){return (int)Math.max(0,(deadline-System.nanoTime()+999999999L)/1000000000L);}
     boolean succeeded(){return consumed;}

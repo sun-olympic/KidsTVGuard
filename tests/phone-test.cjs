@@ -151,7 +151,7 @@ async function fallback(browser,engine){
 }
 
 async function watch(browser,engine){
-  const child=spawn('java',['-cp','build/tests','cn.home.tvguard.PhoneHarness','MANAGE','MANAGE','TIMEUP','TIMEUP','MANAGE','MANAGE'],{stdio:['ignore','pipe','inherit']});
+  const child=spawn('java',['-cp','build/tests','cn.home.tvguard.PhoneHarness','MANAGE','MANAGE','TIMEUP','TIMEUP','MANAGE','MANAGE','WAKE','WAKE'],{stdio:['ignore','pipe','inherit']});
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
   const read=async()=>{const row=await lines.next();assert.ok(!row.done);return row.value};
   const context=await browser.newContext({viewport:{width:375,height:740},isMobile:true,hasTouch:true});
@@ -197,6 +197,14 @@ async function watch(browser,engine){
     await scan('60');assert.ok(!await page.isVisible('#stop'));
     await page.fill('#minutes','1');await submit();await done('1');
     await scan('1');await page.click('#stop');await page.click('#stop');await done('stop');
+    await scan('1');
+    assert.equal(await page.innerText('h1'),'开机需家长授权');
+    assert.ok(!await page.isVisible('#settings') && await page.isVisible('#trusted'));
+    await page.click('#sizes button[value="30"]');await submit();await done('30');
+    await scan('30');await page.click('#stop');
+    assert.match(await page.innerText('#stop'),/确认授权本次不限时/);
+    await page.click('#stop');await done('stop');
+    await page.locator('#status').filter({hasText:'下次开机'}).waitFor();
     console.log(engine,'custom, validation, last choice, bound renewal, settings and end timer passed');
   }finally{child.kill();await context.close();}
 }
@@ -215,13 +223,23 @@ async function control(browser,engine){
   const view=async(id,text)=>page.locator(id).filter({hasText:text}).waitFor();
   try{
     const url=await read(),origin=new URL(url).origin;
+    assert.match(url,/^http:\/\/localhost:38741\/[0-9]{8}$/);
     await page.goto(url);await page.fill('#old','123456');await page.check('#bind');
-    await page.click('[type=submit]');await view('#status','已授权并绑定');
+    await page.click('#settings');await view('#status','已绑定这部手机');
     const revoke=await read();
+    assert.equal((await fetch(url,{redirect:'manual'})).status,403);
+    await unbound.goto(origin.replace('localhost','127.0.0.1')+'/control');
+    assert.equal(await unbound.locator('#fixedLink').getAttribute('href'),origin+'/control');
+    await page.goto(origin.replace('localhost','127.0.0.1')+'/control');
+    await view('#state','未绑定');
+    await page.click('#fixedLink');await view('#clock','不限时');
     await unbound.goto(origin);
     await unbound.locator('#state').filter({hasText:'未绑定'}).waitFor({timeout:4000});
     assert.ok(!await unbound.isVisible('#controls'));
     await page.goto(origin+'/control');await view('#clock','不限时');
+    await view('#wake','已关闭');await page.click('#wake');await page.click('#no');await view('#wake','已关闭');
+    await page.click('#wake');await page.click('#yes');await view('#wake','已开启');
+    await page.reload();await view('#wake','已开启');await view('#clock','不限时');
     await page.click('#apply');await view('#state','剩余观看时间');
     assert.match(await page.innerText('#clock'),/^00:(30:00|29:5\d)$/);
     await page.click('#buttons button[value="15"]');await page.click('#apply');await view('#note','已增加 15');
@@ -237,6 +255,8 @@ async function control(browser,engine){
     await page.screenshot({path:'build/'+engine+'-LOCKED.png'});
     await page.fill('#amount','17');await page.click('#apply');await view('#state','剩余观看');
     await page.click('#stop');await page.click('#yes');await view('#clock','不限时');
+    await view('#wake','已开启');await view('#hint','重新授权');
+    await page.click('#wake');await page.click('#yes');await view('#wake','已关闭');
     await unbound.goto(revoke);await unbound.fill('#old','123456');await unbound.click('[type=submit]');
     assert.equal(await read(),'revoked');
     await page.click('#refresh');await view('#state','未绑定');

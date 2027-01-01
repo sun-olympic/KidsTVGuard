@@ -20,7 +20,8 @@ final class Pad extends LinearLayout implements PhoneServer.Handler {
     interface Host {void done(String selection); void cancel();}
     private final Host host;
     private final int last,left;
-    private final boolean enabled;
+    private final boolean enabled,requireParent;
+    @Override public boolean requireParent(){return requireParent;}
     private final Pin pin;
     private final PhoneServer.Mode mode;
     private final String feature;
@@ -30,7 +31,8 @@ final class Pad extends LinearLayout implements PhoneServer.Handler {
     private final int u;
     private volatile PhoneServer current;
     private volatile int generation;
-    private boolean retry;
+    private boolean retry,useIP;
+    private int networkRetries;
 
     Pad(Context context,String feature,PhoneServer.Mode mode,Host host){
         super(context);
@@ -39,6 +41,7 @@ final class Pad extends LinearLayout implements PhoneServer.Handler {
         last=mode.timer()?watch.last():WatchTime.DEFAULT;
         left=mode.timer()?watch.minutesLeft(android.os.SystemClock.elapsedRealtime()):0;
         enabled=mode.timer() && watch.enabled();
+        requireParent=watch.requireParent();
         pin=new Pin(context);
         this.mode=mode;
         this.feature=feature;
@@ -54,9 +57,10 @@ final class Pad extends LinearLayout implements PhoneServer.Handler {
         line(copy,"电视家长锁    /    手机授权",3,0xff65edd2,9);
         line(copy,feature,mode==PhoneServer.Mode.MANAGE?5:6,0xfff3f7ff,13).setTypeface(Typeface.DEFAULT_BOLD);
         line(copy,"1    手机与电视连接同一家庭网络",3.4f,0xffdcebf7,8);
-        line(copy,mode.timer()?"2    手机扫码选时长，授权后开始计时":mode==PhoneServer.Mode.VERIFY?"2    用家长手机扫码，点击授权":"2    用手机扫码，按提示输入密码",3.4f,0xffdcebf7,8);
+        line(copy,mode.gate() && requireParent?"2    手机扫码选时长或本次不限时":mode.timer()?"2    手机扫码选时长，授权后开始计时":mode==PhoneServer.Mode.VERIFY?"2    用家长手机扫码，点击授权":"2    用手机扫码，按提示输入密码",3.4f,0xffdcebf7,8);
         status=line(copy,"",3,0xff65edd2,11);
-        line(copy,mode==PhoneServer.Mode.TIMEUP?"确定键换码    ·    返回键隐藏二维码":"确定键换码    ·    返回键取消",2.6f,0xffadc6dc,7);
+        line(copy,mode.gate()?"确定键换码    ·    返回键隐藏二维码":"确定键换码    ·    返回键取消",2.6f,0xffadc6dc,7);
+        line(copy,"网址打不开时，按右键用 IP，左键用固定名称",2.4f,0xffadc6dc,5);
         link=line(copy,"",2.4f,0xffadc6dc,5);
         qr=new ImageView(context);
         qr.setScaleType(ImageView.ScaleType.CENTER);
@@ -79,6 +83,7 @@ final class Pad extends LinearLayout implements PhoneServer.Handler {
         PhoneServer s=current;current=null;
         if(s!=null)s.close();
         qr.setImageDrawable(null);
+        link.setText("");
         retry=false;
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event){
@@ -87,12 +92,19 @@ final class Pad extends LinearLayout implements PhoneServer.Handler {
                 case KeyEvent.KEYCODE_BACK:
                 case KeyEvent.KEYCODE_ESCAPE:
                     stop();retry=true;
-                    if(mode==PhoneServer.Mode.TIMEUP)status.setText("已锁定，按确定键显示二维码");
+                    if(mode.gate())status.setText("已锁定，按确定键显示二维码");
                     else {status.setText("已取消，按确定键刷新");host.cancel();}
                     break;
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
+                    networkRetries=0;
                     if(retry || (current!=null && current.active()))start();
+                    break;
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    useIP=event.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT;
+                    networkRetries=0;
+                    start();
                     break;
             }
         }
@@ -116,20 +128,23 @@ final class Pad extends LinearLayout implements PhoneServer.Handler {
     private void start(){
         stop();
         final int id=generation;
+        final boolean numeric=useIP;
         status.setText("正在生成二维码…");
         new Thread(()->{
             PhoneServer s=null;
             try{
                 s=localServer();
                 final PhoneServer ready=s;
-                String url=s.open();
+                String url=s.open(numeric);
                 String address=url.substring(0,url.indexOf("/q/"));
                 Bitmap image=bitmap(url,57*u);
                 ui.post(()->{
                     if(generation!=id){ready.close();return;}
                     current=ready;
-                    if(address.endsWith(":"+PhoneServer.PORT) && !pin.phones().isEmpty())
-                        link.setText("已绑定手机可访问  "+address);
+                    if(ready.manualAddress()!=null)
+                        link.setText("临时入口  "+ready.manualAddress());
+                    else if(address.endsWith(":"+PhoneServer.PORT) && !pin.phones().isEmpty())
+                        link.setText("手机控制页  "+address+"/control");
                     qr.setImageBitmap(image);
                     android.util.Log.i("FamilyTV","QR ready");
                     tick.run();
@@ -140,7 +155,10 @@ final class Pad extends LinearLayout implements PhoneServer.Handler {
                 ui.post(()->{
                     if(generation!=id)return;
                     retry=true;
-                    status.setText("请检查电视网络，按确定键重试");
+                    if(mode.gate() && networkRetries++<10){
+                        status.setText("等待家庭网络，正在自动重试…");
+                        ui.postDelayed(()->{if(generation==id && isAttachedToWindow())start();},3000);
+                    }else status.setText("请检查电视网络，按确定键重试");
                 });
             }
         },"TVLock-QR").start();

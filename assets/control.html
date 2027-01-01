@@ -29,14 +29,19 @@ small{display:block;font-weight:400}label{font-size:15px}
 #lock,#yes{background:#422e37;border:1px solid #b36a60;color:#ffc3ac}
 #lock{margin-top:12px}
 #stop{display:block;width:100%;color:#bfcede;border:0;background:none;font-size:15px;margin-top:7px}
+#policy{margin-top:16px;padding:16px 0 0;border-top:1px solid #31455e}
+#policy small{margin-top:4px}
+#wake{flex:none;min-width:74px;border-radius:24px;font-size:14px}
+#wake[aria-checked=true]{background:#14413f;color:#79eed6;border-color:#65edd2}
 #ask{padding:16px;background:#253347;border-radius:16px}
 #ask p{margin:0 0 15px}#ask button{flex:1}
 #note{margin:10px 0 0;color:#87e7d5;text-align:center}
 #note.error{color:#ffbf96}
 footer{border-top:1px solid #31455e;padding-top:14px;margin-top:20px}
+#fixedLink{display:block;color:#79eed6;padding:12px 0;text-align:center;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 </style>
-<main>
+<main data-stable="@@STABLE@@">
 <header><span class="brand"><svg viewBox="0 0 26 30" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M13 2L24 6V14Q24 22 13 28Q2 22 2 14V6Z"/><path d="M8 14l4 4 7-8"/></svg>电视家长锁</span><button id="refresh">刷新状态</button></header>
 <section id="hero"><h1 id="state">正在连接电视</h1><div id="clock">—</div><div id="hint">正在验证本机绑定</div></section>
 <section id="controls" hidden>
@@ -46,10 +51,15 @@ footer{border-top:1px solid #31455e;padding-top:14px;margin-top:20px}
 <button id="apply"></button>
 <button id="lock">立即锁屏</button>
 <button id="stop">结束限时，恢复正常观看</button>
+<div id="policy" class="row" hidden>
+<div><strong>开机和唤醒需家长授权</strong><small id="policyHint"></small></div>
+<button id="wake" role="switch" aria-label="开机和唤醒需家长授权" aria-checked="false">已关闭</button>
+</div>
 </section>
 <section id="ask" hidden><p id="question"></p><div class="row"><button id="no">取消</button><button id="yes">确认</button></div></section>
 <div id="note" role="status" aria-live="polite"></div>
-<footer><small>请收藏本页，用已绑定的浏览器打开。手机与电视需连接同一可信家庭网络。</small></footer>
+<a id="fixedLink" rel="noreferrer" hidden>打开固定网址</a>
+<footer><small id="bookmark">请收藏本页，用已绑定的浏览器打开。手机与电视需连接同一可信家庭网络。</small></footer>
 </main>
 <script defer src="/forge.min.js"></script><script defer src="/control.js"></script>
 </html>

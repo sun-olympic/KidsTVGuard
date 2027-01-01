@@ -12,6 +12,8 @@ public class PhoneHarness implements PhoneServer.Handler {
     final AtomicInteger attempts=new AtomicInteger();
     final Set<String> keys=new HashSet<>();
     String group=UUID.randomUUID().toString();
+    boolean wake;
+    @Override public boolean requireParent(){return wake;}
     @Override public String group(){return group;}
     @Override public byte[] asset(String path)throws IOException{return Files.readAllBytes(Paths.get("assets",path));}
     @Override public String check(PhoneServer s,String old,String next,String binding,String proof)throws Exception{
@@ -36,7 +38,9 @@ public class PhoneHarness implements PhoneServer.Handler {
             PhoneServer.Mode mode=PhoneServer.Mode.valueOf(arg);
             String title=arg.equals("VERIFY")?"导航管理":arg.equals("CREATE")?"首次设置家长密码":
                     arg.equals("REVOKE")?"解除全部手机绑定":"修改家长密码";
-            if(mode.timer())title=mode==PhoneServer.Mode.TIMEUP?"本次观看时间已到":"观看限时与保护设置";
+            h.wake=mode==PhoneServer.Mode.WAKE;
+            if(h.wake)enabled=true;
+            if(mode.timer())title=h.wake?"开机需家长授权":mode==PhoneServer.Mode.TIMEUP?"本次观看时间已到":"观看限时与保护设置";
             h.done=new CountDownLatch(1);
             h.attempts.set(0);
             try(PhoneServer s=new PhoneServer(ip,8,title,mode,h,last,mode==PhoneServer.Mode.MANAGE && enabled?5:0,enabled)){

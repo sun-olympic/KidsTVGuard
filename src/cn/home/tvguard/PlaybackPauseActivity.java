@@ -52,7 +52,7 @@ public final class PlaybackPauseActivity extends Activity {
         page.setGravity(Gravity.CENTER);
         page.setTextColor(0xfff3f7ff);
         page.setTextSize(26);
-        page.setText(WatchStore.get(this).time.waiting()?"正在核对电视时间":"本次观看时间已到");
+        page.setText(WatchStore.get(this).time.lockTitle());
         setContentView(page);
     }
 

@@ -22,7 +22,8 @@
     finish('链接无效，请重新扫描电视上的二维码。'); return;
   }
   const pub = forge.pki.setRsaPublicKey(new forge.jsbn.BigInteger(n,16), new forge.jsbn.BigInteger(e,16));
-  const expired = mode === 'TIMEUP', timer = expired || mode === 'MANAGE';
+  const waking=mode==='WAKE', wake=document.querySelector('main').dataset.wake==='yes';
+  const expired = mode === 'TIMEUP', timer = expired || waking || mode === 'MANAGE';
   const verify = timer || mode === 'VERIFY', create = mode === 'CREATE', revoke = mode === 'REVOKE';
   const setPin = create || mode === 'CHANGE';
   const storageKey = 'tvlock.browser.v1';
@@ -37,7 +38,7 @@
   }
   const validDuration = text => /^[1-9][0-9]{0,2}$/.test(text) && Number(text)<=360;
   function resetStop() {
-    $('stop').textContent = '结束限时，恢复正常观看';
+    $('stop').textContent = wake?'本次不限时，直到待机或关机':'结束限时，恢复正常观看';
     $('stop').classList.remove('confirm');
   }
   function paintDuration() {
@@ -45,7 +46,7 @@
     const value=$('minutes').value;
     for(const item of document.querySelectorAll('#sizes button'))
       item.setAttribute('aria-pressed', String(item.value===value));
-    const start=expired?'再给':enabled==='yes'?'重新计时':'授权观看';
+    const start=waking?'授权观看':expired?'再给':enabled==='yes'?'重新计时':'授权观看';
     button.textContent = validDuration(value) ? start+' '+value+' 分钟' : '请选择观看时长';
   }
   if(timer) {
@@ -57,13 +58,13 @@
     for(const item of document.querySelectorAll('#sizes button')) item.onclick=()=>{
       $('minutes').value=item.value; paintDuration();
     };
-    $('settings').hidden=expired;
+    $('settings').hidden=expired || waking;
     $('settings').onclick=()=>authorize('settings');
     $('stop').hidden=enabled!=='yes';
     $('stop').onclick=()=>{
       if($('stop').classList.contains('confirm')) { authorize('stop'); return; }
       $('stop').classList.add('confirm');
-      $('stop').textContent='确认结束，之后不再限时';
+      $('stop').textContent=wake?'确认授权本次不限时':'确认结束，之后不再限时';
     };
   }
   function display() {
@@ -78,7 +79,8 @@
       '修改密码后，所有手机都需要重新绑定。';
     if(timer) {
       paintDuration();
-      intro.textContent=expired?'时间已到。授权后开始新一轮计时，或结束限时。':
+      intro.textContent=waking?'请家长授权后再观看。'+(wake?'下次开机或唤醒需重新授权。':''):
+        expired?'电视已锁屏。选择新的观看时长，或授权不限时观看。':
         enabled==='yes'?'扫码时还剩约 '+left+' 分钟。重新计时会替换剩余时间。':
         '当前不限时。确认授权后开始计时，到点暂停并锁屏。';
     }
@@ -131,7 +133,7 @@
       const result = await res.text();
       if (result === 'ok') {
         if(key || binding) $('dashboard').hidden=false;
-        const success=choice==='stop'?'限时已结束，电视已恢复正常观看。':
+        const success=choice==='stop'?(wake?'本次不限时，下次开机或唤醒需重新授权。':'限时已结束，电视已恢复正常观看。'):
           validDuration(choice)?'已授权观看 '+choice+' 分钟，计时已开始。':
           verify?'已授权，请回到电视继续操作。':revoke?'已解除全部手机绑定。':'密码已保存，请回到电视。';
         if (binding) {

@@ -4,7 +4,16 @@
   const bytes=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
   const binary=b=>String.fromCharCode(...new Uint8Array(b));
   const storageKey='tvlock.browser.v1';
-  let state='', revision='', end=0, synced=0, busy=false, confirm='', invalid=false;
+  const stable=document.querySelector('main').dataset.stable;
+  if(stable){
+    $('fixedLink').href=stable;
+    $('fixedLink').hidden=false;
+    $('fixedLink').textContent='打开固定网址 · '+new URL(stable).hostname;
+    $('bookmark').textContent='当前通过 IP 访问。固定网址需单独验证一次，之后换 IP 可继续使用。';
+  }else if(location.hostname.endsWith('.local')){
+    $('bookmark').textContent='请收藏固定网址 '+location.origin+'/control，电视更换 IP 后请继续使用本浏览器。';
+  }
+  let state='', revision='', end=0, synced=0, busy=false, confirm='', invalid=false, wake=false;
   const valid=v=>/^[1-9][0-9]{0,2}$/.test(v) && +v<=360;
   function note(message,error=false){
     $('note').textContent=message;
@@ -37,15 +46,21 @@
     if(!sec && !busy)sync();
   }
   function render(data,action){
-    const [result,version,next,ms,last]=data.split(':');
+    const [result,version,next,ms,last,policy,pending]=data.split(':');
     if(!['off','active','locked'].includes(next) || !/^\d+$/.test(version) || !/^\d+$/.test(ms))throw Error();
     const changed=state!==next, newer=revision!==version;
     if(newer)confirm='';
     state=next;revision=version;synced=performance.now();end=synced+Number(ms);
     const active=state==='active', locked=state==='locked';
-    $('state').textContent=active?'剩余观看时间':locked?'本次观看已暂停':'电视正在正常使用';
+    wake=policy==='1';
+    $('policy').hidden=policy===undefined;
+    $('wake').setAttribute('aria-checked',String(wake));
+    $('wake').textContent=wake?'已开启':'已关闭';
+    $('policyHint').textContent=wake?'待机或关机时结束本次授权。':'开启后，下次开机或唤醒时锁屏。';
+    $('stop').textContent=wake?'本次不限时，直到待机或关机':'结束限时，恢复正常观看';
+    $('state').textContent=pending==='1'?'开机需家长授权':active?'剩余观看时间':locked?'本次观看已暂停':'电视正在正常使用';
     $('clock').textContent=active?'':locked?'已锁屏':'不限时';
-    $('hint').textContent=active?'已与电视同步 · 加时保留原有时间':locked?'授权新时长后恢复观看':'开始限时后，到点自动锁屏';
+    $('hint').textContent=active?'已与电视同步 · 加时保留原有时间':locked?'选择时长或授权不限时观看':wake?'下次开机或唤醒需重新授权':'开始限时后，到点自动锁屏';
     $('title').textContent=active?'增加观看时间':locked?'重新授权观看':'设置观看时长';
     if(changed){
       $('buttons').textContent='';
@@ -62,7 +77,8 @@
     if(result==='stale')note('电视状态已更改，请核对后再操作。',true);
     else if(result==='limit')note('加时后剩余时间不能超过 360 分钟。',true);
     else if(result!=='ok')note('操作未完成，请重试。',true);
-    else if(action!=='status')note(action==='lock'?'电视已锁屏':action==='stop'?'限时已结束':active && action.startsWith('add:')?'已增加 '+action.split(':')[1]+' 分钟':'已开始计时');
+    else if(action.startsWith('wake:'))note(wake?'已开启，下次开机或唤醒时生效。':'已关闭开机授权，当前观看状态不变。');
+    else if(action!=='status')note(action==='lock'?'电视已锁屏':action==='stop'?(wake?'已授权本次不限时':'限时已结束'):active && action.startsWith('add:')?'已增加 '+action.split(':')[1]+' 分钟':'已开始计时');
     else if(newer)note('');
     paint();timer();
   }
@@ -113,15 +129,20 @@
       if(!document.hidden)render(data,action);
     }catch(err){
       invalid=err.message==='binding';
-      unavailable(invalid,invalid?'需要绑定时，请在电视打开「电视家长锁」扫码并勾选绑定。':
+      unavailable(invalid,invalid?'请用原浏览器打开收藏的固定网址。首次使用请打开电视家长锁，输入电视显示的临时网址，验证密码并勾选绑定。':
         changing?'未收到确认，请刷新核对后再操作。':'请检查网络后刷新。');
     }finally{clearTimeout(timeout);busy=false;}
   }
   function ask(action){
     if(!state)return;
     confirm=action;
-    $('question').textContent=action==='lock'?'现在暂停观看并锁屏？本次剩余时间将结束。':'确认关闭限时并恢复不限时观看？';
-    $('yes').textContent=action==='lock'?'确认锁屏':'确认结束';
+    const prompts={
+      lock:['现在暂停观看并锁屏？本次剩余时间将结束。','确认锁屏'],
+      stop:wake?['本次不限时观看，待机或关机后需重新授权。','确认授权']:['确认关闭限时并恢复不限时观看？','确认结束'],
+      'wake:1':['从下次开机或唤醒起，必须用家长手机授权才能观看。请确保电视和手机能连接家庭网络。','确认开启'],
+      'wake:0':['关闭后，下次开机或唤醒不再额外要求授权。当前锁屏或计时不变。','确认关闭']
+    };
+    [$('question').textContent,$('yes').textContent]=prompts[action];
     $('controls').hidden=true;$('ask').hidden=false;
   }
   $('amount').oninput=paint;
@@ -131,6 +152,7 @@
     if(valid(v))sync((state==='active'?'add:':'start:')+v);
   };
   $('lock').onclick=()=>ask('lock');
+  $('wake').onclick=()=>ask(wake?'wake:0':'wake:1');
   $('stop').onclick=()=>ask('stop');
   $('yes').onclick=()=>{if(confirm)sync(confirm);};
   $('no').onclick=()=>{confirm='';$('ask').hidden=true;$('controls').hidden=!state;};
